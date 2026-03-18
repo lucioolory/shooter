@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Space Shooter | Lucio</title>
+
+<style>
+
+body{
+margin:0;
+overflow:hidden;
+background:radial-gradient(circle,#000,#020202);
+font-family:Poppins,sans-serif;
+color:white;
+text-align:center;
+}
+
+h1{
+position:absolute;
+top:10px;
+width:100%;
+color:orange;
+text-shadow:0 0 10px orange;
+}
+
+canvas{
+display:block;
+margin:auto;
+}
+
+/* UI */
+
+.ui{
+position:absolute;
+top:50px;
+left:10px;
+font-size:16px;
+}
+
+/* CONTROLES MOBILE */
+
+.controls{
+position:absolute;
+bottom:20px;
+width:100%;
+display:flex;
+justify-content:center;
+gap:20px;
+}
+
+.controls button{
+padding:15px;
+font-size:20px;
+border:none;
+border-radius:10px;
+background:rgba(255,140,0,0.2);
+color:orange;
+}
+
+/* RESTART */
+
+#restart{
+position:absolute;
+top:55%;
+left:50%;
+transform:translate(-50%,-50%);
+padding:15px 25px;
+font-size:18px;
+background:orange;
+color:black;
+border:none;
+border-radius:10px;
+display:none;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>🚀 Space Shooter</h1>
+
+<div class="ui">
+Score: <span id="score">0</span><br>
+Best: <span id="best">0</span><br>
+Vie: <span id="life">3</span>
+</div>
+
+<canvas id="game" width="400" height="600"></canvas>
+
+<button id="restart" onclick="restartGame()">Recommencer</button>
+
+<div class="controls">
+<button id="leftBtn">⬅️</button>
+<button id="rightBtn">➡️</button>
+</div>
+
+<script>
+
+const canvas = document.getElementById("game")
+const ctx = canvas.getContext("2d")
+
+let player, bullets, enemies, particles
+let score, life, best
+let gameOver
+
+let moveLeftPressed = false
+let moveRightPressed = false
+let speed = 7
+
+function init(){
+
+player = {x:180,y:540,width:40,height:40}
+bullets = []
+enemies = []
+particles = []
+
+score = 0
+life = 3
+gameOver = false
+
+best = localStorage.getItem("bestShooter") || 0
+document.getElementById("best").innerText = best
+
+document.getElementById("restart").style.display = "none"
+}
+
+init()
+
+// ⭐ étoiles
+
+let stars = []
+for(let i=0;i<80;i++){
+stars.push({
+x:Math.random()*400,
+y:Math.random()*600,
+speed:Math.random()*2
+})
+}
+
+// 🎮 clavier
+
+document.addEventListener("keydown",(e)=>{
+if(e.key==="ArrowLeft") moveLeftPressed = true
+if(e.key==="ArrowRight") moveRightPressed = true
+})
+
+document.addEventListener("keyup",(e)=>{
+if(e.key==="ArrowLeft") moveLeftPressed = false
+if(e.key==="ArrowRight") moveRightPressed = false
+})
+
+// 📱 mobile (maintien)
+
+const leftBtn = document.getElementById("leftBtn")
+const rightBtn = document.getElementById("rightBtn")
+
+leftBtn.addEventListener("touchstart",()=> moveLeftPressed = true)
+leftBtn.addEventListener("touchend",()=> moveLeftPressed = false)
+
+rightBtn.addEventListener("touchstart",()=> moveRightPressed = true)
+rightBtn.addEventListener("touchend",()=> moveRightPressed = false)
+
+// 🔫 tir
+
+setInterval(()=>{
+if(!gameOver){
+bullets.push({x:player.x+18,y:player.y})
+}
+},250)
+
+// 👾 spawn
+
+setInterval(()=>{
+if(!gameOver){
+enemies.push({
+x:Math.random()*360,
+y:0
+})
+}
+},700)
+
+// 💥 explosion
+
+function createExplosion(x,y){
+for(let i=0;i<10;i++){
+particles.push({
+x:x,
+y:y,
+dx:(Math.random()-0.5)*4,
+dy:(Math.random()-0.5)*4,
+life:20
+})
+}
+}
+
+// 🔁 restart
+
+function restartGame(){
+init()
+draw()
+}
+
+// 🎨 boucle
+
+function draw(){
+
+ctx.clearRect(0,0,400,600)
+
+// ⭐ étoiles
+
+ctx.fillStyle="white"
+stars.forEach(s=>{
+s.y += s.speed
+if(s.y>600) s.y=0
+ctx.fillRect(s.x,s.y,2,2)
+})
+
+// 🚀 mouvement fluide
+
+if(moveLeftPressed) player.x -= speed
+if(moveRightPressed) player.x += speed
+
+if(player.x < 0) player.x = 0
+if(player.x > 360) player.x = 360
+
+// joueur
+
+ctx.fillStyle="orange"
+ctx.shadowBlur=20
+ctx.shadowColor="orange"
+ctx.fillRect(player.x,player.y,40,40)
+ctx.shadowBlur=0
+
+// bullets
+
+ctx.fillStyle="red"
+bullets.forEach((b,i)=>{
+b.y -= 10
+ctx.fillRect(b.x,b.y,4,12)
+})
+
+// ennemis
+
+ctx.fillStyle="white"
+enemies.forEach((e,ei)=>{
+e.y += 3
+ctx.fillRect(e.x,e.y,30,30)
+
+// collision joueur
+
+if(
+e.y+30>player.y &&
+e.x<player.x+40 &&
+e.x+30>player.x
+){
+life--
+enemies.splice(ei,1)
+createExplosion(e.x,e.y)
+}
+
+// collision tir
+
+bullets.forEach((b,bi)=>{
+if(
+b.x<e.x+30 &&
+b.x+4>e.x &&
+b.y<e.y+30 &&
+b.y+10>e.y
+){
+createExplosion(e.x,e.y)
+enemies.splice(ei,1)
+bullets.splice(bi,1)
+score++
+}
+})
+
+})
+
+// 💥 particules
+
+ctx.fillStyle="orange"
+particles.forEach((p,pi)=>{
+p.x += p.dx
+p.y += p.dy
+p.life--
+ctx.fillRect(p.x,p.y,3,3)
+
+if(p.life<=0){
+particles.splice(pi,1)
+}
+})
+
+// UI
+
+document.getElementById("score").innerText = score
+document.getElementById("life").innerText = life
+
+// GAME OVER
+
+if(life<=0 && !gameOver){
+
+gameOver = true
+
+if(score > best){
+localStorage.setItem("bestShooter",score)
+}
+
+document.getElementById("restart").style.display = "block"
+
+ctx.fillStyle="white"
+ctx.font="30px Arial"
+ctx.fillText("GAME OVER",110,300)
+
+return
+}
+
+if(!gameOver){
+requestAnimationFrame(draw)
+}
+
+}
+
+draw()
+
+</script>
+
+</body>
+</html>
