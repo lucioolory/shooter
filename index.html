@@ -3,97 +3,65 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Space Shooter | Lucio</title>
+<title>Auto Shooter | Lucio</title>
 
 <style>
-
-body{
-margin:0;
-overflow:hidden;
-background:radial-gradient(circle,#000,#020202);
-font-family:Poppins,sans-serif;
-color:white;
-text-align:center;
+body {
+  margin: 0;
+  background: radial-gradient(circle, #000, #050505);
+  font-family: Arial, sans-serif;
+  text-align: center;
+  color: white;
 }
 
-h1{
-position:absolute;
-top:10px;
-width:100%;
-color:orange;
-text-shadow:0 0 10px orange;
+h1 {
+  color: orange;
+  text-shadow: 0 0 10px orange;
 }
 
-canvas{
-display:block;
-margin:auto;
+canvas {
+  background: #111;
+  border: 3px solid orange;
+  border-radius: 12px;
+  box-shadow: 0 0 25px orange;
 }
 
-/* UI */
-
-.ui{
-position:absolute;
-top:50px;
-left:10px;
-font-size:16px;
+.controls button {
+  width: 90px;
+  height: 60px;
+  margin: 5px;
+  font-size: 20px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(145deg, orange, #ff6600);
 }
 
-/* CONTROLES MOBILE */
-
-.controls{
-position:absolute;
-bottom:20px;
-width:100%;
-display:flex;
-justify-content:center;
-gap:20px;
+#restart {
+  display: none;
+  margin-top: 10px;
+  padding: 10px 20px;
+  background: orange;
+  border: none;
 }
-
-.controls button{
-padding:15px;
-font-size:20px;
-border:none;
-border-radius:10px;
-background:rgba(255,140,0,0.2);
-color:orange;
-}
-
-/* RESTART */
-
-#restart{
-position:absolute;
-top:55%;
-left:50%;
-transform:translate(-50%,-50%);
-padding:15px 25px;
-font-size:18px;
-background:orange;
-color:black;
-border:none;
-border-radius:10px;
-display:none;
-}
-
 </style>
 </head>
 
 <body>
 
-<h1>🚀 Space Shooter</h1>
+<h1>🚀 Auto Shooter</h1>
 
-<div class="ui">
-Score: <span id="score">0</span><br>
-Best: <span id="best">0</span><br>
-Vie: <span id="life">3</span>
+<div>
+Score: <span id="score">0</span> |
+Best: <span id="best">0</span>
 </div>
 
-<canvas id="game" width="400" height="600"></canvas>
+<canvas id="game" width="300" height="400"></canvas>
 
 <button id="restart" onclick="restartGame()">Recommencer</button>
 
 <div class="controls">
-<button id="leftBtn">⬅️</button>
-<button id="rightBtn">➡️</button>
+  <button onclick="moveLeft()">⬅️</button>
+  <button onclick="moveRight()">➡️</button>
 </div>
 
 <script>
@@ -101,227 +69,150 @@ Vie: <span id="life">3</span>
 const canvas = document.getElementById("game")
 const ctx = canvas.getContext("2d")
 
-let player, bullets, enemies, particles
-let score, life, best
-let gameOver
-
-let moveLeftPressed = false
-let moveRightPressed = false
-let speed = 7
+let player, bullets, enemies, score, best, gameOver
+let enemySpeed, spawnRate
 
 function init(){
+  player = { x: 130, y: 350, width: 40, height: 20 }
+  bullets = []
+  enemies = []
+  score = 0
+  gameOver = false
 
-player = {x:180,y:540,width:40,height:40}
-bullets = []
-enemies = []
-particles = []
+  enemySpeed = 1   // 🔥 lent au début
+  spawnRate = 0.01 // peu d’ennemis
 
-score = 0
-life = 3
-gameOver = false
+  best = localStorage.getItem("bestShooter") || 0
+  document.getElementById("best").innerText = best
 
-best = localStorage.getItem("bestShooter") || 0
-document.getElementById("best").innerText = best
-
-document.getElementById("restart").style.display = "none"
+  document.getElementById("restart").style.display = "none"
 }
 
-init()
-
-// ⭐ étoiles
-
-let stars = []
-for(let i=0;i<80;i++){
-stars.push({
-x:Math.random()*400,
-y:Math.random()*600,
-speed:Math.random()*2
-})
+// déplacement
+function moveLeft(){
+  player.x = Math.max(0, player.x - 25)
 }
 
-// 🎮 clavier
+function moveRight(){
+  player.x = Math.min(260, player.x + 25)
+}
 
+// clavier
 document.addEventListener("keydown",(e)=>{
-if(e.key==="ArrowLeft") moveLeftPressed = true
-if(e.key==="ArrowRight") moveRightPressed = true
+  if(e.key==="ArrowLeft") moveLeft()
+  if(e.key==="ArrowRight") moveRight()
 })
 
-document.addEventListener("keyup",(e)=>{
-if(e.key==="ArrowLeft") moveLeftPressed = false
-if(e.key==="ArrowRight") moveRightPressed = false
-})
+// 🔥 AUTO FIRE (lent au début)
+setInterval(() => {
+  if(!gameOver){
+    bullets.push({
+      x: player.x + 18,
+      y: player.y
+    })
+  }
+}, 400) // tir plus lent au début
 
-// 📱 mobile (maintien)
-
-const leftBtn = document.getElementById("leftBtn")
-const rightBtn = document.getElementById("rightBtn")
-
-leftBtn.addEventListener("touchstart",()=> moveLeftPressed = true)
-leftBtn.addEventListener("touchend",()=> moveLeftPressed = false)
-
-rightBtn.addEventListener("touchstart",()=> moveRightPressed = true)
-rightBtn.addEventListener("touchend",()=> moveRightPressed = false)
-
-// 🔫 tir
-
-setInterval(()=>{
-if(!gameOver){
-bullets.push({x:player.x+18,y:player.y})
+function spawnEnemy(){
+  enemies.push({
+    x: Math.random() * 260,
+    y: 0,
+    size: 20
+  })
 }
-},250)
-
-// 👾 spawn
-
-setInterval(()=>{
-if(!gameOver){
-enemies.push({
-x:Math.random()*360,
-y:0
-})
-}
-},700)
-
-// 💥 explosion
-
-function createExplosion(x,y){
-for(let i=0;i<10;i++){
-particles.push({
-x:x,
-y:y,
-dx:(Math.random()-0.5)*4,
-dy:(Math.random()-0.5)*4,
-life:20
-})
-}
-}
-
-// 🔁 restart
-
-function restartGame(){
-init()
-draw()
-}
-
-// 🎨 boucle
 
 function draw(){
 
-ctx.clearRect(0,0,400,600)
+  if(gameOver){
+    ctx.fillStyle="white"
+    ctx.font="20px Arial"
+    ctx.fillText("GAME OVER",80,200)
 
-// ⭐ étoiles
+    if(score > best){
+      localStorage.setItem("bestShooter", score)
+    }
 
-ctx.fillStyle="white"
-stars.forEach(s=>{
-s.y += s.speed
-if(s.y>600) s.y=0
-ctx.fillRect(s.x,s.y,2,2)
-})
+    document.getElementById("restart").style.display = "block"
+    return
+  }
 
-// 🚀 mouvement fluide
+  ctx.fillStyle="#111"
+  ctx.fillRect(0,0,300,400)
 
-if(moveLeftPressed) player.x -= speed
-if(moveRightPressed) player.x += speed
+  // joueur
+  ctx.shadowBlur = 15
+  ctx.shadowColor = "orange"
+  ctx.fillStyle="orange"
+  ctx.fillRect(player.x, player.y, player.width, player.height)
+  ctx.shadowBlur = 0
 
-if(player.x < 0) player.x = 0
-if(player.x > 360) player.x = 360
+  // balles
+  ctx.fillStyle="white"
+  bullets.forEach(b => {
+    b.y -= 4
+    ctx.fillRect(b.x, b.y, 4, 10)
+  })
 
-// joueur
+  // ennemis
+  ctx.fillStyle="red"
+  enemies.forEach(e => {
+    e.y += enemySpeed
+    ctx.fillRect(e.x, e.y, e.size, e.size)
+  })
 
-ctx.fillStyle="orange"
-ctx.shadowBlur=20
-ctx.shadowColor="orange"
-ctx.fillRect(player.x,player.y,40,40)
-ctx.shadowBlur=0
+  // collisions
+  bullets.forEach((b, bi) => {
+    enemies.forEach((e, ei) => {
+      if(
+        b.x < e.x + e.size &&
+        b.x + 4 > e.x &&
+        b.y < e.y + e.size &&
+        b.y + 10 > e.y
+      ){
+        bullets.splice(bi,1)
+        enemies.splice(ei,1)
+        score++
 
-// bullets
+        // 🔥 DIFFICULTÉ PROGRESSIVE
+        if(score % 5 === 0){
+          enemySpeed += 0.3     // vitesse augmente doucement
+          spawnRate += 0.005    // plus d’ennemis
+        }
+      }
+    })
+  })
 
-ctx.fillStyle="red"
-bullets.forEach((b,i)=>{
-b.y -= 10
-ctx.fillRect(b.x,b.y,4,12)
-})
+  // collision joueur
+  enemies.forEach(e => {
+    if(
+      player.x < e.x + e.size &&
+      player.x + player.width > e.x &&
+      player.y < e.y + e.size &&
+      player.y + player.height > e.y
+    ){
+      gameOver = true
+    }
+  })
 
-// ennemis
+  bullets = bullets.filter(b => b.y > 0)
+  enemies = enemies.filter(e => e.y < 400)
 
-ctx.fillStyle="white"
-enemies.forEach((e,ei)=>{
-e.y += 3
-ctx.fillRect(e.x,e.y,30,30)
+  // spawn progressif
+  if(Math.random() < spawnRate){
+    spawnEnemy()
+  }
 
-// collision joueur
+  document.getElementById("score").innerText = score
 
-if(
-e.y+30>player.y &&
-e.x<player.x+40 &&
-e.x+30>player.x
-){
-life--
-enemies.splice(ei,1)
-createExplosion(e.x,e.y)
+  requestAnimationFrame(draw)
 }
 
-// collision tir
-
-bullets.forEach((b,bi)=>{
-if(
-b.x<e.x+30 &&
-b.x+4>e.x &&
-b.y<e.y+30 &&
-b.y+10>e.y
-){
-createExplosion(e.x,e.y)
-enemies.splice(ei,1)
-bullets.splice(bi,1)
-score++
-}
-})
-
-})
-
-// 💥 particules
-
-ctx.fillStyle="orange"
-particles.forEach((p,pi)=>{
-p.x += p.dx
-p.y += p.dy
-p.life--
-ctx.fillRect(p.x,p.y,3,3)
-
-if(p.life<=0){
-particles.splice(pi,1)
-}
-})
-
-// UI
-
-document.getElementById("score").innerText = score
-document.getElementById("life").innerText = life
-
-// GAME OVER
-
-if(life<=0 && !gameOver){
-
-gameOver = true
-
-if(score > best){
-localStorage.setItem("bestShooter",score)
+function restartGame(){
+  init()
+  draw()
 }
 
-document.getElementById("restart").style.display = "block"
-
-ctx.fillStyle="white"
-ctx.font="30px Arial"
-ctx.fillText("GAME OVER",110,300)
-
-return
-}
-
-if(!gameOver){
-requestAnimationFrame(draw)
-}
-
-}
-
+init()
 draw()
 
 </script>
